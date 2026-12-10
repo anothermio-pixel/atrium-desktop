@@ -200,6 +200,9 @@ target_link_libraries(atrium_core_lib PUBLIC
     iphlpapi advapi32 comctl32 icu wbemuuid secur32 winsqlite3 bcrypt dxva2)
 
 add_executable(atrium_core WIN32 main.cpp app_launch.cpp app_runtime.cpp app_bars.cpp app_menubar.cpp app_handlers.cpp core.rc core.manifest)
+# Favor size for the executable's host glue to keep the portable binary within its 6 MiB budget.
+# The renderer and other core libraries retain their normal release optimization.
+target_compile_options(atrium_core PRIVATE "$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:/O1>")
 # build/win-x64/<Config>/Atrium.exe
 set_target_properties(atrium_core PROPERTIES OUTPUT_NAME "Atrium" RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 # The interface face (D40) next to the exe, as in the package.
