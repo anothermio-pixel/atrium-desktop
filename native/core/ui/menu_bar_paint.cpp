@@ -154,11 +154,9 @@ bool MenuBar::SyncAppSlots()
         if (next.size() == start)
             next.push_back({i, nullptr});
     }
-    if (Shows(L"tray")) {
-        for (size_t j = 0; j < icons.size(); ++j)
-            if (!pinned[j])
-                next.push_back({SIZE_MAX, std::make_shared<const TrayIcon>(std::move(icons[j]))});
-    }
+    for (size_t j = 0; j < icons.size(); ++j)
+        if (!pinned[j])
+            next.push_back({SIZE_MAX, std::make_shared<const TrayIcon>(std::move(icons[j]))});
     const bool changed = next.size() != appSlots_.size() || !std::equal(next.begin(), next.end(), appSlots_.begin(), [](const AppSlot& a, const AppSlot& b) {
                              return a.appIndex == b.appIndex && SameTraySlotBinding(a.tray.get(), b.tray.get());
                          });
@@ -227,7 +225,12 @@ void MenuBar::Layout()
         entry(L"weather", 18 + 4 + std::ceil(TextWidth(Degrees(weather_.temp), false)) + 2 * kTitlePad);
     if (!ime_.empty())
         entry(L"ime", std::max(kSlotW, std::ceil(TextWidth(ime_, false)) + 2 * kTitlePad));
-    entry(L"tray", kSlotW);
+    if (!Shows(L"tray") && appSlots_.size() > size_t(std::max(0.f, (r - x) / kSlotW))) {
+        items_.push_back({L"#tray", r - kSlotW, r});
+        r -= kSlotW;
+    } else {
+        entry(L"tray", kSlotW);
+    }
     const size_t capacity = size_t(std::max(0.f, (r - x) / kSlotW));
     for (size_t i = std::min(capacity, appSlots_.size()); i-- > 0;) {
         items_.push_back({L"#app:" + std::to_wstring(i), r - kSlotW, r});

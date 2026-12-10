@@ -198,6 +198,7 @@ void ShowCatalogMenu(const CatalogApp& app, POINT pt, std::function<void(bool)> 
 void ShowOverflow(const std::vector<std::wstring>& keys, RECT anchor);
 void Reorder(const std::wstring& key, int to);
 
+void SyncRemoteVisibility(bool forced);
 void ApplySettings(const Settings& s);
 void SyncGamePause(bool manualResume = false, bool fromTimer = false, const std::vector<TaskItem>* allTasks = nullptr);
 void ResumeFromGamePause();

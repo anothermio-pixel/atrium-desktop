@@ -111,9 +111,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         Log(L"core: imported %zu Windows taskbar pins", settings.pins->size());
     }
     g_app.capturable = launch.debugCapturable;
-    SetRemoteVisible(settings.remoteVisible);
-    if (settings.remoteVisible)
-        Log(L"core: remote-control mode on: Atrium shows in every capture, the glass shows the wallpaper");
+    SyncRemoteVisibility(settings.remoteVisible);
 
     InitializeSubsystems(instance, settings);
     AddTrayIcon();

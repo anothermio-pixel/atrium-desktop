@@ -47,6 +47,7 @@
 #include "win32_path.h"
 
 #include <shellscalingapi.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
 #include <optional>
@@ -54,6 +55,25 @@
 namespace atrium {
 
 namespace {
+
+bool RemoteHostPresent()
+{
+    if (GetSystemMetrics(SM_REMOTESESSION))
+        return true;
+    const winrt::handle snapshot{CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)};
+    DWORD session = 0;
+    if (snapshot.get() == INVALID_HANDLE_VALUE || !ProcessIdToSessionId(GetCurrentProcessId(), &session))
+        return false;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    for (BOOL ok = Process32FirstW(snapshot.get(), &entry); ok; ok = Process32NextW(snapshot.get(), &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"GameViewerServer.exe") != 0 && _wcsicmp(entry.szExeFile, L"ToDesk.exe") != 0)
+            continue;
+        DWORD hostSession = 0;
+        if (ProcessIdToSessionId(entry.th32ProcessID, &hostSession) && hostSession == session)
+            return true;
+    }
+    return false;
+}
 
 void ApplyImeSettings(const Settings& s)
 {
@@ -189,11 +209,7 @@ void ApplyDesktopAndSystemSettings(const Settings& s)
         g_app.winNumbers = keyNumbers;
     }
     ApplyShellSettings(s);
-    if (s.remoteVisible != RemoteVisible()) {
-        SetRemoteVisible(s.remoteVisible);
-        RefreshCaptureExclusion();
-        Log(L"core: remote-control mode %s", s.remoteVisible ? L"on: Atrium shows in every capture, the glass shows the wallpaper" : L"off");
-    }
+    SyncRemoteVisibility(s.remoteVisible);
 }
 
 Messenger ItemMessenger(const TaskItem& t, const PinnedApp& pin, std::wstring& exeLower)
@@ -387,6 +403,18 @@ void ApplyEffectiveSettings(const Settings& s, bool refreshDisplays)
 }
 
 } // namespace
+
+void SyncRemoteVisibility(bool forced)
+{
+    const bool visible = forced || RemoteHostPresent();
+    if (visible == RemoteVisible())
+        return;
+    SetRemoteVisible(visible);
+    RefreshCaptureExclusion();
+    if (g_app.bar)
+        ForBars([](Bar& bar) { bar.WakeRender(); });
+    Log(L"core: remote capture visibility %s (%s)", visible ? L"on" : L"off", forced ? L"manual" : L"automatic");
+}
 
 const std::vector<DisplayInfo>& CachedDisplays(bool refresh)
 {

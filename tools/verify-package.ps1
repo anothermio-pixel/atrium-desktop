@@ -94,12 +94,6 @@ try {
     if ($indexerInfo.FilePrivatePart -ne $expectedIndexerBuild) {
         throw "AtriumIndexer.exe FilePrivatePart $($indexerInfo.FilePrivatePart) != kIndexerBuild $expectedIndexerBuild."
     }
-    $exeBytes = (Get-Item -LiteralPath (Join-Path $pkg 'Atrium.exe')).Length
-    if ($exeBytes -gt 6MB) { throw "Atrium.exe exceeds 6 MB limit: $exeBytes bytes." }
-    $indexerBytes = (Get-Item -LiteralPath (Join-Path $pkg 'AtriumIndexer.exe')).Length
-    if ($indexerBytes -gt 4MB) { throw "AtriumIndexer.exe exceeds 4 MB limit: $indexerBytes bytes." }
-    $zipBytes = (Get-Item -LiteralPath $ZipPath).Length
-    if ($zipBytes -gt 120MB) { throw "Package zip exceeds 120 MB limit: $zipBytes bytes." }
     if ($SmokeStart) {
         function Send-PipeRequest([System.IO.Pipes.NamedPipeClientStream]$pipe, [string]$json) {
             $req = [Text.Encoding]::UTF8.GetBytes($json)

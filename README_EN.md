@@ -70,7 +70,8 @@ As on macOS, a menu bar runs along the top of the main display; turn it on under
 
 - **Left**: Atrium opens Atrium's settings, Settings opens Windows Settings, Files opens a new File Explorer window.
 - **Right**: input method, weather, Bluetooth, battery, network, control centre and clock, each of which can be turned off. Wi‑Fi and Bluetooth open their own page of the control centre, the control centre opens all of it, the clock opens the calendar and the weather opens Windows Weather; the battery only shows its charge.
-- **System tray icons** appear automatically when “Show on the menu bar” is enabled in the system tray settings. Kept apps come first. When the strip fills up, the tray button opens the full list.
+- **Remote visibility** turns on automatically in a Windows Remote Desktop session or while the UU GameViewer host or ToDesk runs in the same session. The menu bar, Dock, panels and widgets appear in desktop captures. Glass samples the desktop background during that time and returns to the live screen when the host exits.
+- **System tray icons** appear automatically whenever the menu bar is enabled. “Show on the menu bar” in system tray settings keeps the full-list button visible. Kept apps come first. When the strip fills up, the tray button opens the full list.
 - **Kept apps**: keep the tray apps you use most on the menu bar. Their icons are live, show a red dot when something is waiting, and answer clicks, double clicks and right-clicks exactly as in the tray.
 
 <p align="center">

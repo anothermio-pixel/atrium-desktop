@@ -867,7 +867,7 @@ bool MenuBar::TimerMessage(WPARAM w)
         return true;
     }
     if (w == kTrayTimer) {
-        if (on_ && Shows(L"tray") && refreshTray)
+        if (on_ && refreshTray)
             refreshTray();
         return true;
     }

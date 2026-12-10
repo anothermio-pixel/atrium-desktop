@@ -621,6 +621,7 @@ bool HandleHostTimer(HWND h, WPARAM w)
     if (w == kReadyTimer)
         return TrySignalReadyEvent(h), true;
     if (w == kStatusTimer) {
+        SyncRemoteVisibility(g_app.displaySettings.remoteVisible);
         std::erase_if(g_app.drainingBars, [](const auto& bar) { return bar->WaitStopRendering(0); });
         if (!g_app.trayAdded)
             AddTrayIcon();

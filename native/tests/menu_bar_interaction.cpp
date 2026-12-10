@@ -94,7 +94,7 @@ struct CaptureStealerWindow {
 TEST(MenuBarInteractionTest, UnpinnedTrayIconsTrackChangesAndShareTheAvailableWidth)
 {
     MenuBar bar(GetModuleHandleW(nullptr));
-    MenuBarTestAccess::ConfigureHiddenLayout(bar, {L"atrium", L"tray", L"clock"});
+    MenuBarTestAccess::ConfigureHiddenLayout(bar, {L"atrium", L"clock"});
     std::vector<TrayIcon> icons(60);
     for (size_t i = 0; i < icons.size(); ++i) {
         icons[i].recordId = std::to_wstring(i);
@@ -125,6 +125,10 @@ TEST(MenuBarInteractionTest, UnpinnedTrayIconsTrackChangesAndShareTheAvailableWi
     SendMessageW(hwnd, WM_RBUTTONUP, 0, point);
     EXPECT_EQ(clicks, 1);
 
+    icons.resize(1);
+    bar.TrayChanged();
+    EXPECT_NE(bar.EntryRect(L"#app:0").right, 0);
+    EXPECT_EQ(bar.EntryRect(L"#tray").right, 0);
     icons.clear();
     bar.TrayChanged();
     EXPECT_EQ(bar.EntryRect(L"#app:0").right, 0);

@@ -154,7 +154,7 @@ void Surface::SetGlassHost(GlassHost* host)
         FramePump::Get().Shutdown();
 }
 void Surface::SetCapturable(bool capturable) { g_capturable = capturable; }
-void Surface::ApplyCaptureExclusion() { SetCaptureExclusion(hwnd_, (g_capturable || g_captureVisible) && !private_); }
+void Surface::ApplyCaptureExclusion() { SetCaptureExclusion(hwnd_, (g_capturable || g_captureVisible) && !private_, private_); }
 
 void Surface::SetCaptureVisible(bool visible)
 {
