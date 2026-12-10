@@ -109,9 +109,10 @@ public:
     std::function<void(const PinnedApp& app)> onApp; // a kept app: to its window, or started
     // A kept app's program (lower case; empty for a packaged app) and package family (lower case).
     std::function<std::pair<std::wstring, std::wstring>(const PinnedApp& app)> appIdentity;
-    // Its tray icon(s) now (TrayModel), empty when it has none; whether that waits for attention; click & hover.
-    std::function<std::shared_ptr<const TrayIcon>(const std::wstring& exe, const std::wstring& family)> trayIconFor;
-    std::function<std::vector<std::shared_ptr<const TrayIcon>>(const std::wstring& exe, const std::wstring& family)> trayIconsFor;
+    std::function<std::vector<TrayIcon>()> traySnapshot;
+    std::function<bool(const TrayIcon&, const std::wstring& exe, const std::wstring& family)> matchesPinnedApp;
+    std::function<void()> refreshTray;
+    std::function<void(const TrayIcon&, RECT cell)> onTrayMiddleClick;
     std::function<bool(const TrayIcon& icon)> trayAttention;
     std::function<void(const TrayIcon& icon, RECT cell, bool right)> onTrayClick;
     std::function<void(const TrayIcon* icon, RECT cell)> onTrayHover;

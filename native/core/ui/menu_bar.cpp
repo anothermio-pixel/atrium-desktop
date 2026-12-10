@@ -21,7 +21,7 @@ namespace atrium {
 
 namespace {
 
-constexpr UINT_PTR kClockTimer = 0x4D31, kPointerTimer = 0x4D32, kTipTimer = 0x4D33, kRemoveRetryTimer = 0x4D34, kStackTimer = 0x4D35;
+constexpr UINT_PTR kClockTimer = 0x4D31, kPointerTimer = 0x4D32, kTipTimer = 0x4D33, kRemoveRetryTimer = 0x4D34, kStackTimer = 0x4D35, kTrayTimer = 0x4D36;
 constexpr UINT kPointerMs = 50, kRemoveRetryMs = 1000, kStackMs = 1000;
 constexpr ULONGLONG kLeaveMs = 450;
 constexpr DWORD kRadioEveryMs = 20000; // Bluetooth turned on or off elsewhere shows within this
@@ -125,7 +125,12 @@ void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>
         appIcons_.assign(apps_.size(), IconImage{});
         ++iconGen_;
         LoadAppIcons();
-        SyncAppSlots();
+    }
+    if (on && (on != on_ || changed) && SyncAppSlots()) {
+        hover_ = pressed_ = -1;
+        HideHoverTip();
+        if (onTrayHover)
+            onTrayHover(nullptr, {});
     }
     if (on == on_) {
         if (!on_ && (appBar_ || appBarRemovePending_))
@@ -151,6 +156,7 @@ void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>
         UpdateSources();
         Place();
         ScheduleClockTimer();
+        SetTimer(surface_.Hwnd(), kTrayTimer, 5000, nullptr);
         SetTimer(surface_.Hwnd(), kStackTimer, kStackMs, nullptr);
         Log(L"menubar: on (%s%s)", style_ == MenuBarStyle::System ? L"system, " : L"",
             Look() == MenuBarStyle::Dark        ? L"dark" :
@@ -161,6 +167,7 @@ void MenuBar::Apply(bool on, MenuBarStyle style, const std::vector<std::wstring>
     UnhookEvents();
     KillTimer(surface_.Hwnd(), kClockTimer);
     KillTimer(surface_.Hwnd(), kStackTimer);
+    KillTimer(surface_.Hwnd(), kTrayTimer);
     KillTimer(surface_.Hwnd(), kPointerTimer);
     if (GetCapture() == surface_.Hwnd())
         ReleaseCapture();
@@ -839,6 +846,8 @@ bool MenuBar::Message(UINT m, WPARAM w, LPARAM l, LRESULT& result)
     case WM_LBUTTONDOWN:
     case WM_LBUTTONUP:
     case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP:
     case WM_RBUTTONUP: return MouseMessage(m, POINT{GET_X_LPARAM(l), GET_Y_LPARAM(l)});
     default: return false;
     }
@@ -855,6 +864,11 @@ bool MenuBar::TimerMessage(WPARAM w)
             surface_.Invalidate();
         }
         ScheduleClockTimer();
+        return true;
+    }
+    if (w == kTrayTimer) {
+        if (on_ && Shows(L"tray") && refreshTray)
+            refreshTray();
         return true;
     }
     if (w == kStackTimer) {
@@ -946,12 +960,20 @@ bool MenuBar::MouseMessage(UINT m, POINT pt)
             Press(i);
         return true;
     }
+    case WM_MBUTTONDOWN:
     case WM_RBUTTONDOWN: HideHoverTip(); return true;
-    case WM_RBUTTONUP: { // a kept app's tray icon: its own menu, as in the tray
+    case WM_MBUTTONUP:
+    case WM_RBUTTONUP: {
         const int i = ItemAt(pt);
-        if (i >= 0 && items_[size_t(i)].key.starts_with(L"#app:"))
-            if (const auto tray = TrayForSlot(std::stoul(items_[size_t(i)].key.substr(5))); tray && onTrayClick)
-                onTrayClick(*tray, EntryRect(items_[size_t(i)].key), true);
+        if (i >= 0 && items_[size_t(i)].key.starts_with(L"#app:")) {
+            const auto& key = items_[size_t(i)].key;
+            if (const auto tray = TrayForSlot(std::stoul(key.substr(5)))) {
+                if (m == WM_MBUTTONUP && onTrayMiddleClick)
+                    onTrayMiddleClick(*tray, EntryRect(key));
+                if (m == WM_RBUTTONUP && onTrayClick)
+                    onTrayClick(*tray, EntryRect(key), true);
+            }
+        }
         return true;
     }
     default: return false;

@@ -24,7 +24,7 @@ bool SameTraySlotBinding(const TrayIcon* a, const TrayIcon* b)
 {
     if (!a || !b)
         return a == b;
-    return a->hostKey == b->hostKey && a->recordId == b->recordId && a->pid == b->pid;
+    return a->hostKey == b->hostKey && a->pid == b->pid && tray::SameGestureTarget(a->Target(), b->Target());
 }
 
 std::wstring Degrees(float t) { return std::to_wstring(int(std::lround(t))) + L"°"; }
@@ -141,21 +141,23 @@ int MenuBar::ItemAt(POINT px) const
 bool MenuBar::SyncAppSlots()
 {
     std::vector<AppSlot> next;
-    next.reserve(apps_.size());
+    auto icons = traySnapshot ? traySnapshot() : std::vector<TrayIcon>{};
+    std::vector<bool> pinned(icons.size());
     for (size_t i = 0; i < apps_.size(); ++i) {
-        std::vector<std::shared_ptr<const TrayIcon>> icons;
-        if (i < appIds_.size() && trayIconsFor)
-            icons = trayIconsFor(appIds_[i].first, appIds_[i].second);
-        else if (i < appIds_.size() && trayIconFor) {
-            if (auto one = trayIconFor(appIds_[i].first, appIds_[i].second))
-                icons.push_back(std::move(one));
+        const size_t start = next.size();
+        for (size_t j = 0; j < icons.size(); ++j) {
+            if (i < appIds_.size() && matchesPinnedApp && matchesPinnedApp(icons[j], appIds_[i].first, appIds_[i].second)) {
+                next.push_back({i, std::make_shared<const TrayIcon>(icons[j])});
+                pinned[j] = true;
+            }
         }
-        if (icons.empty()) {
+        if (next.size() == start)
             next.push_back({i, nullptr});
-        } else {
-            for (auto& icon : icons)
-                next.push_back({i, std::move(icon)});
-        }
+    }
+    if (Shows(L"tray")) {
+        for (size_t j = 0; j < icons.size(); ++j)
+            if (!pinned[j])
+                next.push_back({SIZE_MAX, std::make_shared<const TrayIcon>(std::move(icons[j]))});
     }
     const bool changed = next.size() != appSlots_.size() || !std::equal(next.begin(), next.end(), appSlots_.begin(), [](const AppSlot& a, const AppSlot& b) {
                              return a.appIndex == b.appIndex && SameTraySlotBinding(a.tray.get(), b.tray.get());
@@ -169,11 +171,9 @@ std::shared_ptr<const TrayIcon> MenuBar::TrayForSlot(size_t slot) const { return
 
 void MenuBar::TrayChanged()
 {
-    if (apps_.empty())
-        return;
-    const bool slotsChanged = SyncAppSlots();
     if (!on_)
         return;
+    const bool slotsChanged = SyncAppSlots();
     if (slotsChanged) {
         hover_ = pressed_ = -1;
         HideHoverTip();
@@ -228,7 +228,8 @@ void MenuBar::Layout()
     if (!ime_.empty())
         entry(L"ime", std::max(kSlotW, std::ceil(TextWidth(ime_, false)) + 2 * kTitlePad));
     entry(L"tray", kSlotW);
-    for (size_t i = appSlots_.size(); i-- > 0;) {
+    const size_t capacity = size_t(std::max(0.f, (r - x) / kSlotW));
+    for (size_t i = std::min(capacity, appSlots_.size()); i-- > 0;) {
         items_.push_back({L"#app:" + std::to_wstring(i), r - kSlotW, r});
         r -= kSlotW;
     }
@@ -354,6 +355,9 @@ void MenuBar::PaintApp(Canvas& c, size_t slot, float cx, float mid)
         if (appIdx >= cachedAppBitmapCount_)
             cachedAppBitmapCount_ = appIdx + 1;
         c.Image(AppBitmapKey(appIdx), appIcons_[appIdx], ir);
+    } else if (tray) {
+        const std::wstring title = TrayModel::Title(tray->tip);
+        c.Text(title.empty() ? L"?" : title.substr(0, 1), ir, 10, c.theme.text, DWRITE_FONT_WEIGHT_SEMI_BOLD, 1);
     }
 }
 
@@ -421,6 +425,8 @@ std::wstring MenuBar::HoverTipTextFor(size_t itemIndex) const
         return {};
     const size_t slot = std::stoul(items_[itemIndex].key.substr(5));
     if (const auto tray = TrayForSlot(slot)) {
+        if (tray->appTooltip)
+            return {};
         if (const std::wstring tip = TrimTipText(tray->tip); !tip.empty())
             return tip;
     }

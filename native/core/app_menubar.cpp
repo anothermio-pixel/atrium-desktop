@@ -128,30 +128,6 @@ std::pair<std::wstring, std::wstring> KeptAppIdentity(const PinnedApp& app)
     return {FoldCase(detail::ResolveTaskPin(app).exe), std::move(family)};
 }
 
-std::vector<std::shared_ptr<const TrayIcon>> KeptAppTrayIcons(const std::wstring& exe, const std::wstring& family)
-{
-    std::vector<std::shared_ptr<const TrayIcon>> out;
-    if (!g_app.tray || (exe.empty() && family.empty()))
-        return out;
-    for (const TrayIcon& icon : g_app.tray->Icons()) {
-        const bool mine = KeptAppExeMatches(icon, exe) || (!family.empty() && icon.packageFamily == family);
-        if (mine)
-            out.push_back(std::make_shared<const TrayIcon>(icon));
-    }
-    return out;
-}
-
-// Its tray icon, as the tray would open it (TrayModel::OpenExisting): one waiting for attention first.
-std::shared_ptr<const TrayIcon> KeptAppTrayIcon(const std::wstring& exe, const std::wstring& family)
-{
-    const auto icons = KeptAppTrayIcons(exe, family);
-    std::shared_ptr<const TrayIcon> chosen;
-    for (const auto& icon : icons)
-        if (!chosen || (!chosen->flashing && icon->flashing))
-            chosen = icon;
-    return chosen;
-}
-
 } // namespace
 
 void ToggleIme()
@@ -222,8 +198,18 @@ void InitializeMenuBar(HINSTANCE instance)
     bar.onAtrium = [] { OpenSettings(); }; // as macOS's apple menu opens the system's settings
     bar.onApp = OpenKeptApp;
     bar.appIdentity = KeptAppIdentity;
-    bar.trayIconFor = KeptAppTrayIcon;
-    bar.trayIconsFor = KeptAppTrayIcons;
+    bar.traySnapshot = [] { return g_app.tray ? g_app.tray->Icons() : std::vector<TrayIcon>{}; };
+    bar.matchesPinnedApp = [](const TrayIcon& icon, const std::wstring& exe, const std::wstring& family) {
+        return KeptAppExeMatches(icon, exe) || (!family.empty() && icon.packageFamily == family);
+    };
+    bar.refreshTray = [] {
+        if (g_app.tray)
+            g_app.tray->Refresh();
+    };
+    bar.onTrayMiddleClick = [](const TrayIcon& icon, RECT cell) {
+        if (g_app.tray)
+            g_app.tray->MiddleClick(icon, cell);
+    };
     bar.trayAttention = [](const TrayIcon& icon) { return g_app.trayPanel && g_app.trayPanel->HasAttention(icon); };
     bar.onTrayClick = [](const TrayIcon& icon, RECT cell, bool right) {
         if (g_app.trayPanel)

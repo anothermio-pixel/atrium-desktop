@@ -1,5 +1,7 @@
 #include "ui/menu_bar.h"
 
+#include "shell/tray_model.h"
+
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -88,6 +90,45 @@ struct CaptureStealerWindow {
 };
 
 } // namespace
+
+TEST(MenuBarInteractionTest, UnpinnedTrayIconsTrackChangesAndShareTheAvailableWidth)
+{
+    MenuBar bar(GetModuleHandleW(nullptr));
+    MenuBarTestAccess::ConfigureHiddenLayout(bar, {L"atrium", L"tray", L"clock"});
+    std::vector<TrayIcon> icons(60);
+    for (size_t i = 0; i < icons.size(); ++i) {
+        icons[i].recordId = std::to_wstring(i);
+        icons[i].shell = {1, 1, 1};
+    }
+    bar.traySnapshot = [&] { return icons; };
+    bar.TrayChanged();
+    const RECT first = bar.EntryRect(L"#app:0");
+    EXPECT_GE(first.left, bar.EntryRect(L"#atrium").right);
+    EXPECT_LE(first.right, bar.EntryRect(L"#tray").left);
+    EXPECT_FALSE(IsRectEmpty(&first));
+    EXPECT_EQ(bar.EntryRect(L"#app:59").right, 0);
+
+    const auto cell = MenuBarTestAccess::ItemCenterScreen(bar, L"#app:0");
+    const auto point = MenuBarTestAccess::ScreenToClientLParam(bar, cell);
+    const HWND hwnd = MenuBarTestAccess::Hwnd(bar);
+    int clicks = 0;
+    bar.onTrayClick = [&](const TrayIcon& icon, RECT, bool right) {
+        ++clicks;
+        EXPECT_TRUE(right);
+        EXPECT_EQ(icon.recordId, L"1");
+    };
+    SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, point);
+    icons.erase(icons.begin());
+    bar.TrayChanged();
+    SendMessageW(hwnd, WM_LBUTTONUP, 0, point);
+    EXPECT_EQ(clicks, 0);
+    SendMessageW(hwnd, WM_RBUTTONUP, 0, point);
+    EXPECT_EQ(clicks, 1);
+
+    icons.clear();
+    bar.TrayChanged();
+    EXPECT_EQ(bar.EntryRect(L"#app:0").right, 0);
+}
 
 TEST(MenuBarInteractionTest, LeftClickSurvivesReleaseCaptureSynchronously)
 {
