@@ -280,8 +280,8 @@ HWND FindVisibleHoverPopup(DWORD hoverPid, const std::wstring& hoverExe)
 
 } // namespace
 
-// Keep the app's own preview open while the pointer crosses the gap below the menu bar.
-void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell)
+// Keep the app's own preview open as the pointer moves from the icon into it.
+void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell, HWND bar)
 {
     if (!icon && chatPid_) {
         if (!chatLeaveAt_)
@@ -289,7 +289,9 @@ void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell)
         return;
     }
     EndChatPreview();
-    if (icon && icon->trustedIdentity && MessengerOfProgram(icon->exe) != Messenger::None) {
+    const auto messenger = icon && icon->trustedIdentity ? MessengerOfProgram(icon->exe) : Messenger::None;
+    if (messenger != Messenger::None) {
+        weChatBar_ = messenger == Messenger::WeChat ? bar : nullptr;
         chatPid_ = icon->pid ? icon->pid : tray::RecordPid(icon->recordId);
         chatCell_ = cell;
         if (chatPid_ && !SetTimer(surface_.Hwnd(), kChatTimer, 50, nullptr))
@@ -305,6 +307,7 @@ void TrayPanel::EndChatPreview()
         model_.Hover(nullptr);
     chatPid_ = 0;
     chatPopup_ = nullptr;
+    weChatBar_ = nullptr;
     chatLeaveAt_ = 0;
     chatMoves_ = 0;
 }
@@ -316,8 +319,9 @@ bool TrayPanel::PlaceChatPreview(HWND popup)
     if (!GetWindowRect(popup, &r) || !GetMonitorInfoW(MonitorFromRect(&chatCell_, MONITOR_DEFAULTTONEAREST), &mi))
         return false;
     const LONG width = r.right - r.left, height = r.bottom - r.top;
-    const LONG gap = MulDiv(4, int(GetDpiForWindow(surface_.Hwnd())), 96);
-    const LONG top = std::max(chatCell_.bottom + gap, mi.rcWork.top);
+    // WeChat's Qt tool window includes its own shadow inside the reported bounds.
+    const LONG inset = weChatBar_ ? MulDiv(23, int(GetDpiForWindow(popup)), 96) : 0;
+    const LONG top = std::max(mi.rcMonitor.top, std::max(chatCell_.bottom, mi.rcWork.top) - inset);
     if (width <= 0 || height <= 0 || top + height > mi.rcWork.bottom || width > mi.rcWork.right - mi.rcWork.left)
         return false;
     const LONG left = std::clamp(chatCell_.left + (chatCell_.right - chatCell_.left - width) / 2, mi.rcWork.left, mi.rcWork.right - width);
@@ -325,7 +329,9 @@ bool TrayPanel::PlaceChatPreview(HWND popup)
         return true;
     if (++chatMoves_ > kMaxMenuMoves)
         return false;
-    return SetWindowPos(popup, nullptr, left, top, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS) != FALSE;
+    // Keep transparent shadow pixels behind the bar so they cannot intercept tray clicks.
+    const UINT flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS | SWP_NOOWNERZORDER;
+    return SetWindowPos(popup, weChatBar_, left, top, 0, 0, weChatBar_ ? flags : flags | SWP_NOZORDER) != FALSE;
 }
 
 void TrayPanel::UpdateChatPreview()
@@ -340,8 +346,11 @@ void TrayPanel::UpdateChatPreview()
         GetClassNameW(candidate, cls, 64);
         if (candidate && wcscmp(cls, L"#32768") != 0 && GetWindowRect(candidate, &bounds) &&
             (GetWindowLongPtrW(candidate, GWL_STYLE) & WS_CAPTION) != WS_CAPTION && bounds.left <= chatCell_.right && bounds.right >= chatCell_.left &&
-            bounds.top <= chatCell_.bottom + 8 && bounds.bottom >= chatCell_.top)
+            bounds.top <= chatCell_.bottom + 8 && bounds.bottom >= chatCell_.top) {
+            if (!std::wstring_view(cls).starts_with(L"Qt") || !std::wstring_view(cls).ends_with(L"QWindowToolSaveBits"))
+                weChatBar_ = nullptr;
             chatPopup_ = candidate;
+        }
     }
     if (chatPopup_) {
         DWORD pid = 0;

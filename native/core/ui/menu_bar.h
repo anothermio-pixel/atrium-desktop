@@ -98,6 +98,7 @@ public:
     void ReloadLanguage();
     // The bar's glass on screen (popups open below it), and an entry's ("#control", "#clock").
     RECT BarRect() const { return rect_; }
+    HWND BarWindow() const { return surface_.Hwnd(); }
     RECT EntryRect(const std::wstring& key) const;
 
     // The control centre, or its Wi-Fi, Bluetooth or weather page alone (the network, Bluetooth and weather entries).

@@ -215,9 +215,9 @@ void InitializeMenuBar(HINSTANCE instance)
         if (g_app.trayPanel)
             g_app.trayPanel->ActivateIcon(icon, cell, right);
     };
-    bar.onTrayHover = [](const TrayIcon* icon, RECT cell) {
+    bar.onTrayHover = [&bar](const TrayIcon* icon, RECT cell) {
         if (g_app.trayPanel)
-            g_app.trayPanel->MenuBarHover(icon, cell);
+            g_app.trayPanel->MenuBarHover(icon, cell, bar.BarWindow());
     };
     bar.onSettings = [] { // Windows' Settings
         LaunchRequest req;

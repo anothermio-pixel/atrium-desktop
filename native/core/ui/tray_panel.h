@@ -66,7 +66,7 @@ public:
     bool HasAttention(const TrayIcon& icon) const;
     // `icon` clicked somewhere else than in the panel (the menu bar's kept apps, `cell` on screen):
     // the same left click, double click and menu as in the panel.
-    void MenuBarHover(const TrayIcon* icon, RECT cell);
+    void MenuBarHover(const TrayIcon* icon, RECT cell, HWND bar);
     void ActivateIcon(const TrayIcon& selected, RECT cell, bool right);
     void SetRadius(float dip)
     {
@@ -93,6 +93,7 @@ private:
     bool PlaceChatPreview(HWND popup);
     static constexpr UINT_PTR kChatTimer = 0x5A20;
     HWND chatPopup_ = nullptr;
+    HWND weChatBar_ = nullptr;
     DWORD chatPid_ = 0;
     RECT chatCell_{};
     ULONGLONG chatLeaveAt_ = 0;

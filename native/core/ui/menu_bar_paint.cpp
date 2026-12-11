@@ -4,6 +4,7 @@
 #include "log.h"
 #include "render/ui_font.h"
 #include "render/wifi_glyph.h"
+#include "shell/messengers.h"
 #include "shell/tray_model.h"
 #include "ui/popup_theme.h"
 #include "ui/widget_faces.h"
@@ -428,7 +429,7 @@ std::wstring MenuBar::HoverTipTextFor(size_t itemIndex) const
         return {};
     const size_t slot = std::stoul(items_[itemIndex].key.substr(5));
     if (const auto tray = TrayForSlot(slot)) {
-        if (tray->appTooltip)
+        if (tray->appTooltip || (tray->trustedIdentity && MessengerOfProgram(tray->exe) == Messenger::WeChat))
             return {};
         if (const std::wstring tip = TrimTipText(tray->tip); !tip.empty())
             return tip;
