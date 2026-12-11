@@ -332,7 +332,7 @@ bool TrayPanel::PlaceChatPreview(HWND popup)
         return true; // align the live thumbnail only after the app has accepted the move
     }
     if (!chatGlass_) {
-        chatGlass_ = std::make_unique<Surface>(GetModuleHandleW(nullptr), L"Atrium Chat Preview", false, 0, false, true);
+        chatGlass_ = std::make_unique<Surface>(GetModuleHandleW(nullptr), L"Atrium Chat Preview", false, 0.f, false, true);
         chatGlass_->SetRadius(15);
     }
     const RECT shown = chatGlass_->Rect();
