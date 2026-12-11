@@ -10,6 +10,8 @@
 #include "shell/tray_model.h"
 #include "ui/surface.h"
 
+#include <dwmapi.h>
+
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -66,6 +68,7 @@ public:
     bool HasAttention(const TrayIcon& icon) const;
     // `icon` clicked somewhere else than in the panel (the menu bar's kept apps, `cell` on screen):
     // the same left click, double click and menu as in the panel.
+    void MenuBarHover(const TrayIcon* icon, RECT cell);
     void ActivateIcon(const TrayIcon& selected, RECT cell, bool right);
     void SetRadius(float dip)
     {
@@ -87,6 +90,17 @@ private:
     static void FollowMenuAt(POINT at, const std::wstring& exe, DWORD preferredPid);
     static void StopMenuFollow();
     static bool MatchesIconProcess(DWORD pid, const TrayIcon& icon);
+    void UpdateChatPreview();
+    void EndChatPreview();
+    bool PlaceChatPreview(HWND popup);
+    static constexpr UINT_PTR kChatTimer = 0x5A20;
+    std::unique_ptr<Surface> chatGlass_;
+    HTHUMBNAIL chatThumbnail_ = nullptr;
+    HWND chatPopup_ = nullptr;
+    DWORD chatPid_ = 0;
+    RECT chatCell_{};
+    ULONGLONG chatLeaveAt_ = 0;
+    int chatMoves_ = 0;
     void Paint(Canvas& c);
     void PaintIconCell(Canvas& c, size_t i, float plateR, int iconPx);
     void PaintFooter(Canvas& c, float w, float footTop, float divider);

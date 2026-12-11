@@ -3,6 +3,7 @@
 
 #include "log.h"
 #include "shell/keyboard_hook.h"
+#include "shell/messengers.h"
 #include "shell/process_integrity.h"
 #include "shell/tray_click.h"
 
@@ -278,6 +279,109 @@ HWND FindVisibleHoverPopup(DWORD hoverPid, const std::wstring& hoverExe)
 }
 
 } // namespace
+
+// A DWM thumbnail stays live as the chat app scrolls or updates. The glass window
+// is input-transparent and aligned with the original so the app receives every gesture.
+void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell)
+{
+    if (!icon && chatPid_) {
+        if (!chatLeaveAt_)
+            chatLeaveAt_ = GetTickCount64();
+        return;
+    }
+    EndChatPreview();
+    if (icon && icon->trustedIdentity && MessengerOfProgram(icon->exe) != Messenger::None) {
+        chatPid_ = icon->pid ? icon->pid : tray::RecordPid(icon->recordId);
+        chatCell_ = cell;
+        if (chatPid_ && !SetTimer(surface_.Hwnd(), kChatTimer, 50, nullptr))
+            chatPid_ = 0;
+    }
+    model_.Hover(icon, cell);
+}
+
+void TrayPanel::EndChatPreview()
+{
+    KillTimer(surface_.Hwnd(), kChatTimer);
+    if (chatThumbnail_)
+        DwmUnregisterThumbnail(std::exchange(chatThumbnail_, nullptr));
+    if (chatGlass_ && chatGlass_->Visible())
+        chatGlass_->Hide(false);
+    if (chatPid_)
+        model_.Hover(nullptr);
+    chatPid_ = 0;
+    chatPopup_ = nullptr;
+    chatLeaveAt_ = 0;
+    chatMoves_ = 0;
+}
+
+bool TrayPanel::PlaceChatPreview(HWND popup)
+{
+    RECT r{};
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetWindowRect(popup, &r) || !GetMonitorInfoW(MonitorFromRect(&chatCell_, MONITOR_DEFAULTTONEAREST), &mi))
+        return false;
+    const LONG width = r.right - r.left, height = r.bottom - r.top;
+    const LONG gap = MulDiv(4, int(GetDpiForWindow(surface_.Hwnd())), 96);
+    const LONG top = std::max(chatCell_.bottom + gap, mi.rcWork.top);
+    if (width <= 0 || height <= 0 || top + height > mi.rcWork.bottom || width > mi.rcWork.right - mi.rcWork.left)
+        return false;
+    const LONG left = std::clamp(chatCell_.left + (chatCell_.right - chatCell_.left - width) / 2, mi.rcWork.left, mi.rcWork.right - width);
+    if (r.left != left || r.top != top) {
+        if (++chatMoves_ > kMaxMenuMoves || !SetWindowPos(popup, nullptr, left, top, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS))
+            return false;
+        return true; // align the live thumbnail only after the app has accepted the move
+    }
+    if (!chatGlass_) {
+        chatGlass_ = std::make_unique<Surface>(GetModuleHandleW(nullptr), L"Atrium Chat Preview", false, 0, false, true);
+        chatGlass_->SetRadius(15);
+    }
+    const RECT shown = chatGlass_->Rect();
+    if (chatGlass_->Visible() && EqualRect(&shown, &r))
+        return true;
+    if (!chatThumbnail_ && FAILED(DwmRegisterThumbnail(chatGlass_->Hwnd(), popup, &chatThumbnail_)))
+        return false;
+    DWM_THUMBNAIL_PROPERTIES props{};
+    props.dwFlags = DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_RECTDESTINATION;
+    props.fVisible = TRUE;
+    props.opacity = 201;
+    props.rcDestination = {0, 0, width, height};
+    if (FAILED(DwmUpdateThumbnailProperties(chatThumbnail_, &props)))
+        return false;
+    chatGlass_->Show(r, false, {left, top}, false);
+    return true;
+}
+
+void TrayPanel::UpdateChatPreview()
+{
+    POINT cursor{};
+    if (!GetCursorPos(&cursor))
+        return EndChatPreview();
+    if (!chatPopup_ && PtInRect(&chatCell_, cursor)) {
+        HWND candidate = FindVisibleHoverPopup(chatPid_, {});
+        RECT bounds{};
+        wchar_t cls[64]{};
+        GetClassNameW(candidate, cls, 64);
+        if (candidate && wcscmp(cls, L"#32768") != 0 && GetWindowRect(candidate, &bounds) &&
+            (GetWindowLongPtrW(candidate, GWL_STYLE) & WS_CAPTION) != WS_CAPTION && bounds.left <= chatCell_.right && bounds.right >= chatCell_.left &&
+            bounds.top <= chatCell_.bottom + 8 && bounds.bottom >= chatCell_.top)
+            chatPopup_ = candidate;
+    }
+    if (chatPopup_) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(chatPopup_, &pid);
+        if (pid != chatPid_ || !IsWindowVisible(chatPopup_) || !PlaceChatPreview(chatPopup_))
+            return EndChatPreview();
+    }
+    RECT bounds{};
+    if (chatPopup_ && GetWindowRect(chatPopup_, &bounds) && PtInRect(&bounds, cursor))
+        chatLeaveAt_ = 0;
+    else if (!PtInRect(&chatCell_, cursor)) {
+        if (!chatLeaveAt_)
+            chatLeaveAt_ = GetTickCount64();
+        if (GetTickCount64() - chatLeaveAt_ > 300)
+            EndChatPreview();
+    }
+}
 
 void TrayPanel::FollowMenuAt(POINT at, const std::wstring& exe, DWORD preferredPid) { FollowMenu(at, exe, preferredPid); }
 void TrayPanel::StopMenuFollow() { StopFollow(); }

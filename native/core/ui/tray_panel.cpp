@@ -89,6 +89,7 @@ TrayPanel::TrayPanel(HINSTANCE instance, TrayModel& model) : surface_(instance, 
 
 TrayPanel::~TrayPanel()
 {
+    EndChatPreview();
     if (mouseWatcherToken_ > 0) {
         KeyboardHook::Instance().RemoveMouseDownWatcher(mouseWatcherToken_);
         mouseWatcherToken_ = 0;
@@ -509,6 +510,7 @@ void TrayPanel::Activate(const std::wstring& id, bool right)
 
 void TrayPanel::ActivateIcon(const TrayIcon& selected, RECT cell, bool right)
 {
+    EndChatPreview();
     if (!surface_.Visible())
         previous_ = GetForegroundWindow(); // from the menu bar: focus comes back to the app in front
     POINT at{};
@@ -536,6 +538,8 @@ void TrayPanel::ActivateIcon(const TrayIcon& selected, RECT cell, bool right)
 
 bool TrayPanel::OnTimerMessage(WPARAM w)
 {
+    if (w == kChatTimer)
+        return UpdateChatPreview(), true;
     if (w == kTipTimer)
         return KillTimer(surface_.Hwnd(), kTipTimer), ShowTip(), true;
     if (w == kSettleTimer)
