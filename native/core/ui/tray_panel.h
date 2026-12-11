@@ -10,8 +10,6 @@
 #include "shell/tray_model.h"
 #include "ui/surface.h"
 
-#include <dwmapi.h>
-
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -94,8 +92,6 @@ private:
     void EndChatPreview();
     bool PlaceChatPreview(HWND popup);
     static constexpr UINT_PTR kChatTimer = 0x5A20;
-    std::unique_ptr<Surface> chatGlass_;
-    HTHUMBNAIL chatThumbnail_ = nullptr;
     HWND chatPopup_ = nullptr;
     DWORD chatPid_ = 0;
     RECT chatCell_{};

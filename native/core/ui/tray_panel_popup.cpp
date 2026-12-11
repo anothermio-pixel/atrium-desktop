@@ -280,8 +280,7 @@ HWND FindVisibleHoverPopup(DWORD hoverPid, const std::wstring& hoverExe)
 
 } // namespace
 
-// A DWM thumbnail stays live as the chat app scrolls or updates. The glass window
-// is input-transparent and aligned with the original so the app receives every gesture.
+// Keep the app's own preview open while the pointer crosses the gap below the menu bar.
 void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell)
 {
     if (!icon && chatPid_) {
@@ -302,10 +301,6 @@ void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell)
 void TrayPanel::EndChatPreview()
 {
     KillTimer(surface_.Hwnd(), kChatTimer);
-    if (chatThumbnail_)
-        DwmUnregisterThumbnail(std::exchange(chatThumbnail_, nullptr));
-    if (chatGlass_ && chatGlass_->Visible())
-        chatGlass_->Hide(false);
     if (chatPid_)
         model_.Hover(nullptr);
     chatPid_ = 0;
@@ -326,29 +321,11 @@ bool TrayPanel::PlaceChatPreview(HWND popup)
     if (width <= 0 || height <= 0 || top + height > mi.rcWork.bottom || width > mi.rcWork.right - mi.rcWork.left)
         return false;
     const LONG left = std::clamp(chatCell_.left + (chatCell_.right - chatCell_.left - width) / 2, mi.rcWork.left, mi.rcWork.right - width);
-    if (r.left != left || r.top != top) {
-        if (++chatMoves_ > kMaxMenuMoves || !SetWindowPos(popup, nullptr, left, top, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS))
-            return false;
-        return true; // align the live thumbnail only after the app has accepted the move
-    }
-    if (!chatGlass_) {
-        chatGlass_ = std::make_unique<Surface>(GetModuleHandleW(nullptr), L"Atrium Chat Preview", false, 0.f, false, true);
-        chatGlass_->SetRadius(15);
-    }
-    const RECT shown = chatGlass_->Rect();
-    if (chatGlass_->Visible() && EqualRect(&shown, &r))
+    if (r.left == left && r.top == top)
         return true;
-    if (!chatThumbnail_ && FAILED(DwmRegisterThumbnail(chatGlass_->Hwnd(), popup, &chatThumbnail_)))
+    if (++chatMoves_ > kMaxMenuMoves)
         return false;
-    DWM_THUMBNAIL_PROPERTIES props{};
-    props.dwFlags = DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_RECTDESTINATION;
-    props.fVisible = TRUE;
-    props.opacity = 201;
-    props.rcDestination = {0, 0, width, height};
-    if (FAILED(DwmUpdateThumbnailProperties(chatThumbnail_, &props)))
-        return false;
-    chatGlass_->Show(r, false, {left, top}, false);
-    return true;
+    return SetWindowPos(popup, nullptr, left, top, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS) != FALSE;
 }
 
 void TrayPanel::UpdateChatPreview()
