@@ -94,6 +94,10 @@ private:
     static constexpr UINT_PTR kChatTimer = 0x5A20;
     HWND chatPopup_ = nullptr;
     HWND weChatBar_ = nullptr;
+    struct PreviewFrame;
+    std::shared_ptr<PreviewFrame> pendingPreview_;
+    std::unique_ptr<Surface> previewGlass_;
+    void RefreshPreviewGlass(HWND popup, RECT bounds, int dpi);
     DWORD chatPid_ = 0;
     RECT chatCell_{};
     ULONGLONG chatLeaveAt_ = 0;

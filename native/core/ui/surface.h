@@ -217,6 +217,8 @@ public:
     RECT Rect() const { return rect_; } // the content, screen px
     // Corner radius of the glass shape (DIP), matching the bar's.
     void SetRadius(float dip);
+    // A mirrored popup must not sample the opaque source window underneath it.
+    void UseDesktopBackdrop() { desktopBackdrop_ = true; }
     // No glass at all: the content alone, transparent where nothing is drawn (Stage Manager's
     // strip, a widget with its own opaque face). May change while shown: the glass layer goes or comes.
     void SetGlassless(bool on);
@@ -272,6 +274,7 @@ private:
     HWND hwnd_ = nullptr;
     bool activatable_;
     bool desktopLayer_ = false;
+    bool desktopBackdrop_ = false;
     bool clickThrough_ = false;
     bool glassless_ = false;
     MaterialSurface material_ = MaterialSurface::Global;

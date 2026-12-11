@@ -241,7 +241,7 @@ void Surface::PublishPanel()
         p.shapes.push_back(std::move(g));
     }
     p.visible = visible_ || hiding_;
-    p.desktop = desktopLayer_;
+    p.desktop = desktopLayer_ || desktopBackdrop_;
     p.material = material_;
     if (desktopLayer_)
         p.offset = POINT{window_.left - nativeWindow_.left, window_.top - nativeWindow_.top};

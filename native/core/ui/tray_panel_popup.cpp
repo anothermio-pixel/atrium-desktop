@@ -303,6 +303,13 @@ void TrayPanel::MenuBarHover(const TrayIcon* icon, RECT cell, HWND bar)
 void TrayPanel::EndChatPreview()
 {
     KillTimer(surface_.Hwnd(), kChatTimer);
+    pendingPreview_.reset();
+    if (previewGlass_) {
+        previewGlass_->Hide(false);
+        previewGlass_->paint = {};
+        previewGlass_->ForgetImage(L"preview");
+        previewGlass_->ForgetImage(L"previewDark");
+    }
     if (chatPid_)
         model_.Hover(nullptr);
     chatPid_ = 0;
@@ -320,18 +327,29 @@ bool TrayPanel::PlaceChatPreview(HWND popup)
         return false;
     const LONG width = r.right - r.left, height = r.bottom - r.top;
     // WeChat's Qt tool window includes its own shadow inside the reported bounds.
-    const LONG inset = weChatBar_ ? MulDiv(23, int(GetDpiForWindow(popup)), 96) : 0;
-    const LONG top = std::max(mi.rcMonitor.top, std::max(chatCell_.bottom, mi.rcWork.top) - inset);
+    const int dpi = int(GetDpiForWindow(popup));
+    const LONG inset = weChatBar_ ? MulDiv(20, dpi, 96) : 0;
+    const LONG top = std::max(mi.rcMonitor.top, std::max(chatCell_.bottom, mi.rcWork.top) + MulDiv(10, dpi, 96) - inset);
     if (width <= 0 || height <= 0 || top + height > mi.rcWork.bottom || width > mi.rcWork.right - mi.rcWork.left)
         return false;
     const LONG left = std::clamp(chatCell_.left + (chatCell_.right - chatCell_.left - width) / 2, mi.rcWork.left, mi.rcWork.right - width);
-    if (r.left == left && r.top == top)
+    if (r.left == left && r.top == top) {
+        if (weChatBar_)
+            RefreshPreviewGlass(popup, r, dpi);
         return true;
+    }
+    pendingPreview_.reset();
+    if (previewGlass_)
+        previewGlass_->Hide(false);
     if (++chatMoves_ > kMaxMenuMoves)
         return false;
     // Keep transparent shadow pixels behind the bar so they cannot intercept tray clicks.
     const UINT flags = SWP_NOACTIVATE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS | SWP_NOOWNERZORDER;
-    return SetWindowPos(popup, weChatBar_, left, top, 0, 0, weChatBar_ ? flags : flags | SWP_NOZORDER) != FALSE;
+    if (!SetWindowPos(popup, weChatBar_, left, top, 0, 0, weChatBar_ ? flags : flags | SWP_NOZORDER))
+        return false;
+    if (weChatBar_)
+        RefreshPreviewGlass(popup, {left, top, left + width, top + height}, dpi);
+    return true;
 }
 
 void TrayPanel::UpdateChatPreview()
