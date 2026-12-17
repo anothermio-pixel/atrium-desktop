@@ -75,6 +75,7 @@ add_executable(atrium_unit_tests
     widget_layout.cpp
     quick_answer.cpp
     tray_protocol.cpp
+    remote_host.cpp
     weather.cpp
     widget_refresh.cpp
     win_key.cpp

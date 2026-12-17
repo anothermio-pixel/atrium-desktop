@@ -79,6 +79,7 @@ add_library(atrium_core_lib STATIC
     shell/app_registration.cpp
     shell/update_checker.cpp
     shell/system_chrome.cpp
+    shell/remote_host.cpp
     shell/system_status.cpp
     shell/wifi.cpp
     shell/radios.cpp
@@ -197,7 +198,7 @@ target_link_libraries(atrium_core_lib PUBLIC
     atrium_index
     windowsapp d3d11 dxgi dxguid dcomp d2d1 dwrite shcore user32 gdi32 shell32 ole32
     dwmapi version propsys shlwapi xmllite oleaut32 uuid imm32 powrprof wlanapi windowscodecs winhttp setupapi taskschd
-    iphlpapi advapi32 comctl32 icu wbemuuid secur32 winsqlite3 bcrypt dxva2)
+    iphlpapi ws2_32 wtsapi32 advapi32 comctl32 icu wbemuuid secur32 winsqlite3 bcrypt dxva2)
 
 add_executable(atrium_core WIN32 main.cpp app_launch.cpp app_runtime.cpp app_bars.cpp app_menubar.cpp app_handlers.cpp core.rc core.manifest)
 # build/win-x64/<Config>/Atrium.exe

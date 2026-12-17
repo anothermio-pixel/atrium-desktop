@@ -34,5 +34,6 @@ constexpr UINT WM_LISTENER_ACCESS = WM_APP + 27; // wParam 1: NotificationListen
 constexpr UINT WM_GAME_WATCH = WM_APP + 28;      // watched game process exited while paused/suppressed
 constexpr UINT WM_JUMP_LIST_READY = WM_APP + 29; // lParam: async jump list payload ready for open GlassMenu
 constexpr UINT WM_OPEN_SETTINGS_QUEUED = WM_APP + 30; // host-owned queue wakeup for LifecycleServer open-settings
+constexpr UINT WM_REMOTE_PROBE = WM_APP + 31; // wakeup only, never accept a visibility flag from a sender
 
 } // namespace atrium

@@ -217,7 +217,8 @@ Atrium's releases are not code-signed, so each new version's files have no reput
 - **Ready for daily use**: taskbar, menu bar, start menu, Launchpad, File Stacks, Now playing, control centre, calendar, tray, notifications, desktop widgets, Stage Manager, settings.
 - **Experimental**: Windows notifications shown as Atrium cards; WeChat and Feishu messages; reading WeChat 4.x's local database.
 - **Not yet verified**: multiple displays, HDR, high refresh rates, sleep and wake, stable releases of Windows 11.
-- **Known limits**: recorders and remote-control apps that use DXGI desktop duplication (UU Remote, ToDesk, Sunlogin) do not see Atrium unless Remote control compatibility is on under System (the glass then shows the wallpaper); on laptops with two GPUs, Atrium needs one restart after its first run.
+- **Remote control compatibility** is automatic by default. Atrium detects Windows Remote Desktop, estimates UU Remote and ToDesk sessions from windows or connection counts, and checks RustDesk's session indicator when hosting the tray. During a session the glass shows the wallpaper so remote viewers can see Atrium. Normal rendering resumes after disconnect. Detection can miss sessions or trigger on other traffic. For recording or unrecognized clients, turn on Remote control compatibility under System to keep it enabled.
+- **Known limits**: on laptops with two GPUs, Atrium needs one restart after its first run.
 
 ## Building
 

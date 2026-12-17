@@ -11,6 +11,8 @@
 #include "shell/game_pause.h"
 #include "shell/ime_status.h"
 #include "shell/messengers.h"
+#include "shell/remote_host.h"
+#include "shell/rustdesk_session.h"
 #include "shell/system_status.h"
 
 #include <windows.h>
@@ -58,6 +60,7 @@ class WinKey;
 class WindowPreview;
 
 inline constexpr UINT_PTR kStatusTimer = 0x52;        // the bar's status icon
+inline constexpr UINT_PTR kRemoteTimer = 0x5a;
 inline constexpr UINT_PTR kTrayFocusTimer = 0x53;     // after a forwarded tray click
 inline constexpr UINT_PTR kReadyTimer = 0x54;         // only during an update startup handshake
 inline constexpr UINT_PTR kDisplaySettleTimer = 0x56; // once more after a display change, the topology settled
@@ -150,6 +153,8 @@ struct AppState {
     std::wstring desktopDisplay; // effective setting, also available during display broadcasts
     std::vector<DisplayInfo> cachedDisplays;
     Settings userSettings;
+    RemoteSessionLatch remoteSession;
+    RustDeskSession rustDesk;
     Settings displaySettings;
     GamePauseState gamePause;
     bool gamePauseUpdating = false;
@@ -211,6 +216,7 @@ void ShowOverflow(const std::vector<std::wstring>& keys, RECT anchor);
 void Reorder(const std::wstring& key, int to);
 
 void ApplySettings(const Settings& s);
+void PollRemoteControl(bool requestSample);
 void SyncGamePause(bool manualResume = false, bool fromTimer = false, const std::vector<TaskItem>* allTasks = nullptr);
 void ResumeFromGamePause();
 void ClearGamePauseWatch();

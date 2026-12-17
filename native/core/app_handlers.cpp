@@ -619,6 +619,8 @@ void HandleUsbMessage()
 
 bool HandleHostTimer(HWND h, WPARAM w)
 {
+    if (w == kRemoteTimer)
+        return PollRemoteControl(true), true;
     if (w == kReadyTimer)
         return TrySignalReadyEvent(h), true;
     if (w == kStatusTimer) {
@@ -879,6 +881,7 @@ bool HandleUiAndStatusMessage(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT& resul
             UpdateStatus();
         return true;
     case WM_STATUS: HandleStatusMessage(l); return true;
+    case WM_REMOTE_PROBE: PollRemoteControl(false); return true;
     case WM_TRAY_ICONS: HandleTrayIconsMessage(h, w); return true;
     case WM_ATRIUM_ADD_WIDGET: result = HandleAddWidgetMessage(w, l); return true;
     case WM_ATRIUM_PICK_APPS: PickAppsForSettings(uint64_t(w), PickPurpose(l)); return true;

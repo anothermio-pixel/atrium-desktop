@@ -208,11 +208,7 @@ void ApplyDesktopAndSystemSettings(const Settings& s)
         g_app.winNumbers = keyNumbers;
     }
     ApplyShellSettings(s);
-    if (s.remoteVisible != RemoteVisible()) {
-        SetRemoteVisible(s.remoteVisible);
-        RefreshCaptureExclusion();
-        Log(L"core: remote-control mode %s", s.remoteVisible ? L"on: Atrium shows in every capture, the glass shows the wallpaper" : L"off");
-    }
+    PollRemoteControl(false);
 }
 
 Messenger ItemMessenger(const TaskItem& t, const PinnedApp& pin, std::wstring& exeLower)
@@ -380,6 +376,30 @@ void ApplyEffectiveSettings(const Settings& s, bool refreshDisplays)
 }
 
 } // namespace
+
+void PollRemoteControl(bool requestSample)
+{
+    const Settings& settings = g_app.userSettings;
+    RemoteEvidence evidence{};
+    if (ConsumeRemoteProbe(evidence))
+        g_app.remoteSession.Update(evidence);
+    if (requestSample)
+        QueueRemoteProbe(g_app.host, WM_REMOTE_PROBE);
+
+    const bool hosted = g_app.tray && settings.trayHost;
+    const bool indicator = hosted && std::ranges::any_of(g_app.tray->Icons(), [](const TrayIcon& icon) {
+                               return icon.trustedIdentity && !icon.hostKey.empty() && RustDeskSessionTip(icon.exe, icon.tip);
+                           });
+    const bool rustDesk = g_app.rustDesk.Update(hosted, indicator, GetTickCount64());
+    const bool visible = g_app.remoteSession.Visible(settings.remoteVisible, rustDesk);
+    if (visible == RemoteVisible())
+        return;
+    SetRemoteVisible(visible);
+    RefreshCaptureExclusion();
+    if (g_app.bar)
+        ForBars([](Bar& bar) { bar.WakeRender(); });
+    Log(L"core: remote compatibility %s (%s)", visible ? L"on" : L"off", settings.remoteVisible ? L"manual" : L"automatic");
+}
 
 const std::vector<DisplayInfo>& CachedDisplays(bool refresh)
 {
